@@ -1,0 +1,125 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+
+if (args.Length == 0)
+{
+    Console.WriteLine("Использование:");
+    Console.WriteLine("dotnet run -- receiver");
+    Console.WriteLine("dotnet run -- broadcast");
+    Console.WriteLine("dotnet run -- unicast <IP>");
+    return;
+}
+
+string mode = args[0].ToLowerInvariant();
+
+switch (mode)
+{
+    case "receiver":
+        await RunReceiverAsync();
+        break;
+    case "broadcast":
+        await RunBroadcastAsync();
+        break;
+    case "unicast":
+        if (args.Length < 2)
+        {
+            Console.WriteLine("Укажите IP получателя.");
+            return;
+        }
+        await RunUnicastAsync(args[1]);
+        break;
+    default:
+        Console.WriteLine("Неизвестный режим.");
+        break;
+}
+
+static async Task RunReceiverAsync()
+{
+    const int port = 5002;
+    using var receiver = new UdpClient(port);
+
+    Console.WriteLine($"Приём сообщений на порту {port}");
+    Console.WriteLine("Ожидание сообщений...");
+
+    while (true)
+    {
+        UdpReceiveResult result =
+            await receiver.ReceiveAsync();
+
+        string message = Encoding.UTF8.GetString(
+            result.Buffer
+        );
+
+        Console.WriteLine(
+            $"[{DateTime.Now:T}] " +
+            $"{result.RemoteEndPoint}: {message}"
+        );
+    }
+}
+
+static async Task RunBroadcastAsync()
+{
+    const int port = 5002;
+    using var sender = new UdpClient();
+    sender.EnableBroadcast = true;
+    var endpoint = new IPEndPoint(
+        IPAddress.Broadcast,
+        port
+    );
+
+    Console.WriteLine("Режим Broadcast");
+    Console.WriteLine("Введите сообщение или exit:");
+
+    while (true)
+    {
+        string? message = Console.ReadLine();
+
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            continue;
+        }
+        if (message.Equals(
+            "exit",
+            StringComparison.OrdinalIgnoreCase))
+        {
+            break;
+        }
+        byte[] data = Encoding.UTF8.GetBytes(message);
+        await sender.SendAsync(data, endpoint);
+        Console.WriteLine("Широковещательное сообщение отправлено.");
+    }
+}
+
+static async Task RunUnicastAsync(string ip)
+{
+    const int port = 5002;
+
+    using var sender = new UdpClient();
+
+    var endpoint = new IPEndPoint(
+        IPAddress.Parse(ip),
+        port
+    );
+
+    Console.WriteLine($"Режим Unicast: {endpoint}");
+    Console.WriteLine("Введите сообщение или exit:");
+
+    while (true)
+    {
+        string? message = Console.ReadLine();
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            continue;
+        }
+        if (message.Equals(
+            "exit",
+            StringComparison.OrdinalIgnoreCase))
+        {
+            break;
+        }
+        byte[] data = Encoding.UTF8.GetBytes(message);
+        await sender.SendAsync(data, endpoint);
+        Console.WriteLine("Персональное сообщение отправлено.");
+    }
+}
